@@ -5,7 +5,7 @@ hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("QT_QPA_PLATFORM", "wayland")
 hl.env("QT_STYLE_OVERRIDE", "kvantum")
-hl.env("GTK_IM_MODULE", "fcitx")
+-- hl.env("GTK_IM_MODULE", "fcitx")
 hl.env("QT_IM_MODULE", "fcitx")
 hl.env("XMODIFIERS", "@im=fcitx")
 hl.env("SDL_IM_MODULE", "fcitx")
@@ -196,6 +196,12 @@ hl.config({
     input = {
         repeat_rate = 70,
         repeat_delay = 290,
+    },
+
+    cursor = {
+        -- Mirrored HDMI-A-1 drew a second, frozen cursor in the center: its
+        -- hardware cursor plane never got position updates. Software only.
+        no_hardware_cursors = true,
     },
 
     misc = {
