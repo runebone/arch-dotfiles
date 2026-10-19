@@ -48,7 +48,7 @@ local function relative_to(root, path)
     return path
 end
 
-local function add_note()
+local function add_note(selection)
     local root = git_root()
     if not root then
         vim.notify("Not inside a git repository", vim.log.levels.WARN)
@@ -61,8 +61,18 @@ local function add_note()
         return
     end
 
+    if selection then
+        target.line_start = selection.line_start
+        target.line_end = selection.line_end
+    end
+
     local ref = relative_to(root, target.path)
-    if target.line then
+    if target.line_start then
+        ref = ref .. ":" .. target.line_start
+        if target.line_end ~= target.line_start then
+            ref = ref .. "-" .. target.line_end
+        end
+    elseif target.line then
         ref = ref .. ":" .. target.line
     end
     if target.old_side then
@@ -85,6 +95,25 @@ local function add_note()
     end)
 end
 
+local function add_selection_note()
+    -- Capture the active Visual range before leaving it. Diffview virtual
+    -- buffers may not populate the '< and '> marks.
+    local anchor = vim.fn.getpos("v")[2]
+    local cursor = vim.fn.line(".")
+    if anchor < 1 or cursor < 1 then
+        vim.notify("Cannot read the Visual selection", vim.log.levels.WARN)
+        return
+    end
+
+    local selection = {
+        line_start = math.min(anchor, cursor),
+        line_end = math.max(anchor, cursor),
+    }
+    vim.schedule(function()
+        add_note(selection)
+    end)
+end
+
 local function open_notes()
     local root = git_root()
     if not root then
@@ -95,4 +124,5 @@ local function open_notes()
 end
 
 vim.keymap.set("n", "<leader>gc", add_note, { desc = "Review: note the line under the cursor" })
+vim.keymap.set("x", "<leader>gc", add_selection_note, { desc = "Review: note the selected lines" })
 vim.keymap.set("n", "<leader>gC", open_notes, { desc = "Review: open REVIEW.md" })
