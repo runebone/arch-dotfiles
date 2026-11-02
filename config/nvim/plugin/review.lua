@@ -123,6 +123,152 @@ local function open_notes()
     vim.cmd.split(vim.fn.fnameescape(root .. "/REVIEW.md"))
 end
 
+local function current_view()
+    local ok, lib = pcall(require, "diffview.lib")
+    local view = ok and lib.get_current_view() or nil
+    if not view or not view.files or not view.adapter then
+        vim.notify("No active Diffview comparison", vim.log.levels.WARN)
+        return nil
+    end
+    return view
+end
+
+local function review_state(view)
+    local root = view.adapter.ctx.toplevel
+    local comparison = view.rev_arg or view.adapter:rev_to_pretty_string(view.left, view.right)
+    local key = vim.fn.sha256(root .. "\0" .. comparison)
+    local dir = vim.fn.stdpath("data") .. "/review-progress"
+    local path = dir .. "/" .. key .. ".json"
+    local state = {}
+    local file = io.open(path, "r")
+    if file then
+        local content = file:read("*a")
+        file:close()
+        local ok, decoded = pcall(vim.json.decode, content)
+        if ok and type(decoded) == "table" then state = decoded end
+    end
+    return state, path, dir
+end
+
+local function save_review_state(state, path, dir)
+    vim.fn.mkdir(dir, "p")
+    local tmp = path .. ".tmp"
+    local file, err = io.open(tmp, "w")
+    if not file then
+        vim.notify("Cannot save review progress: " .. tostring(err), vim.log.levels.ERROR)
+        return false
+    end
+    file:write(vim.json.encode(state))
+    file:close()
+    local ok, rename_err = vim.uv.fs_rename(tmp, path)
+    if not ok then
+        vim.notify("Cannot save review progress: " .. tostring(rename_err), vim.log.levels.ERROR)
+        return false
+    end
+    return true
+end
+
+local function toggle_reviewed(file)
+    local view = current_view()
+    if not view then return end
+    file = file or view:infer_cur_file() or (view.panel and view.panel.cur_file)
+    if not file or not file.absolute_path then
+        vim.notify("No file selected in Diffview", vim.log.levels.WARN)
+        return
+    end
+    local state, path, dir = review_state(view)
+    local relative = relative_to(view.adapter.ctx.toplevel, file.absolute_path)
+    if state[relative] then
+        state[relative] = nil
+    else
+        state[relative] = true
+    end
+    if save_review_state(state, path, dir) then
+        vim.notify((state[relative] and "Reviewed: " or "Not reviewed: ") .. relative)
+    end
+end
+
+local function open_review_files()
+    local view = current_view()
+    if not view then return end
+    local ok, pickers = pcall(require, "telescope.pickers")
+    if not ok then
+        vim.notify("Telescope is not available", vim.log.levels.ERROR)
+        return
+    end
+    local finders = require("telescope.finders")
+    local conf = require("telescope.config").values
+    local actions = require("telescope.actions")
+    local action_state = require("telescope.actions.state")
+    local state, path, dir = review_state(view)
+    local entries = {}
+    for _, file in view.files:iter() do
+        local relative = relative_to(view.adapter.ctx.toplevel, file.absolute_path)
+        entries[#entries + 1] = {
+            file = file,
+            path = relative,
+            reviewed = state[relative] == true,
+        }
+    end
+    table.sort(entries, function(a, b) return a.path < b.path end)
+    pickers.new({}, {
+        prompt_title = "Review files · m / Ctrl-T toggles reviewed",
+        finder = finders.new_table({
+            results = entries,
+            entry_maker = function(entry)
+                local marker = entry.reviewed and "[✓] " or "[ ] "
+                return {
+                    value = entry,
+                    display = marker .. entry.path,
+                    ordinal = entry.path,
+                    filename = entry.file.absolute_path,
+                }
+            end,
+        }),
+        sorter = conf.generic_sorter({}),
+        previewer = conf.file_previewer({}),
+        attach_mappings = function(prompt_bufnr, map)
+            actions.select_default:replace(function()
+                local selected = action_state.get_selected_entry()
+                actions.close(prompt_bufnr)
+                if selected then view:set_file(selected.value.file, true, true) end
+            end)
+            local function toggle()
+                local selected = action_state.get_selected_entry()
+                if not selected then return end
+                local entry = selected.value
+                if entry.reviewed then
+                    state[entry.path] = nil
+                else
+                    state[entry.path] = true
+                end
+                entry.reviewed = not entry.reviewed
+                if not save_review_state(state, path, dir) then return end
+                local picker = action_state.get_current_picker(prompt_bufnr)
+                picker:refresh(finders.new_table({
+                    results = entries,
+                    entry_maker = function(item)
+                        return {
+                            value = item,
+                            display = (item.reviewed and "[✓] " or "[ ] ") .. item.path,
+                            ordinal = item.path,
+                            filename = item.file.absolute_path,
+                        }
+                    end,
+                }), { reset_prompt = false })
+            end
+            map("i", "<C-t>", toggle)
+            map("n", "m", toggle)
+            return true
+        end,
+    }):find()
+end
+
+vim.keymap.set("n", "<leader>gR", open_review_files, { desc = "Review: list changed files and progress" })
+vim.keymap.set("n", "<leader>gm", toggle_reviewed, { desc = "Review: toggle current file reviewed" })
+vim.api.nvim_create_user_command("ReviewFiles", open_review_files, { desc = "List Diffview files and review progress" })
+vim.api.nvim_create_user_command("ReviewToggle", toggle_reviewed, { desc = "Toggle current Diffview file reviewed" })
+
 vim.keymap.set("n", "<leader>gc", add_note, { desc = "Review: note the line under the cursor" })
 vim.keymap.set("x", "<leader>gc", add_selection_note, { desc = "Review: note the selected lines" })
 vim.keymap.set("n", "<leader>gC", open_notes, { desc = "Review: open REVIEW.md" })

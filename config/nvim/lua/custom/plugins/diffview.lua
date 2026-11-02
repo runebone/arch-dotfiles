@@ -30,6 +30,7 @@ return {
                 },
                 file_panel = {
                     { "n", "q", "<cmd>DiffviewClose<CR>", { desc = "Close diffview" } },
+                    { "n", "m", "<cmd>ReviewToggle<CR>", { desc = "Toggle file reviewed" } },
                 },
                 file_history_panel = {
                     { "n", "q", "<cmd>DiffviewClose<CR>", { desc = "Close diffview" } },
