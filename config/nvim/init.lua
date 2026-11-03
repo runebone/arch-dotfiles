@@ -75,3 +75,17 @@ end, { desc = "Copy current file path to clipboard" })
 --   vim.cmd('lcd %:p:h')
 --   print('Changed local cwd to: ' .. vim.fn.getcwd())
 -- end, { desc = 'Set local cwd to current file\'s directory' })
+
+-- vim.keymap.set(
+--   "n",
+--   "<leader>nt",
+--   "0dt]r|wyiwi[<C-o>e<Right>](https://exc-ltd.bitrix24.ru/workgroups/group/300/tasks/task/view/<Esc>pa) |<Esc>A | Начать, завершить |",
+--   { desc = "New task" }
+-- )
+
+-- vim.keymap.set(
+--   "n",
+--   "<leader>ne",
+--   "0df]r|a  | A | Начать, завершить |",
+--   { desc = "New numberless (empty) task" }
+-- )
