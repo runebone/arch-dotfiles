@@ -28,7 +28,7 @@ function M.run()
         local row, col = node:range()
         local line = vim.api.nvim_buf_get_lines(buffer, row, row + 1, false)[1]
         return {
-            textDocument = { uri = vim.uri_from_bufnr(buffer) },
+            textDocument = { uri = vim.uri.from_buf(buffer) },
             position = { line = row, character = vim.str_utfindex(line, encoding, col, false) },
         }
     end
@@ -53,7 +53,7 @@ function M.run()
             local key = uri .. ':' .. start.line .. ':' .. start.character
             if visited[key] then return end
             visited[key] = true
-            local buffer = vim.uri_to_bufnr(uri)
+            local buffer = vim.uri.to_buf(uri)
             vim.fn.bufload(buffer)
             local line = vim.api.nvim_buf_get_lines(buffer, start.line, start.line + 1, false)[1] or ''
             local col = vim.str_byteindex(line, encoding, start.character, false)

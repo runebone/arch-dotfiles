@@ -32,7 +32,12 @@ require("lazy").setup({
 -- Other configuration
 SetGruvbox()
 
-vim.cmd [[ au TextYankPost * silent! lua vim.highlight.on_yank { timeout=100 } ]]
+vim.api.nvim_create_autocmd('TextYankPost', {
+    group = vim.api.nvim_create_augroup('YankHighlight', { clear = true }),
+    callback = function()
+        vim.hl.hl_op({ timeout = 100 })
+    end,
+})
 
 vim.keymap.set("n", "<leader>x", ":.lua<CR>", { desc = "Execute the current line" })
 vim.keymap.set("n", "<leader><leader>x", ":source %<CR>", { desc = "Source the current file" })

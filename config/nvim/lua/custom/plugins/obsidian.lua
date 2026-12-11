@@ -7,7 +7,7 @@ return {
     config = function()
         require('obsidian').setup({
             legacy_commands = false,
-            workspaces = { { name = 'life-vault', path = notes.vault } },
+            workspaces = { { name = 'obsidian-job-vault', path = notes.vault } },
             notes_subdir = 'base',
             new_notes_location = 'notes_subdir',
             note_id_func = function(title)

@@ -1,6 +1,6 @@
 local M = {}
 
-M.vault = os.getenv('LIFE_VAULT_PATH') or '/home/rukost/Personal/life-vault'
+M.vault = os.getenv('LIFE_VAULT_PATH') or '$HOME/Personal/obsidian-job-vault/'
 
 -- The daily-note filename is sortable, so compare names without parsing dates.
 function M.adjacent_daily(root, current_path, direction)

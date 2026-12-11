@@ -86,12 +86,16 @@ local setup = function()
     })
 
     local lsp_capabilities = require('cmp_nvim_lsp').default_capabilities()
+    local function show_diagnostic_after_jump(_, bufnr)
+        vim.diagnostic.open_float({ bufnr = bufnr, scope = 'cursor', focus = false })
+    end
+
     local lsp_attach = function(client, bufnr)
-        local opts = { buffer = bufnr }
+        local opts = { buf = bufnr }
 
         if client.name == 'clangd' then
             vim.keymap.set('n', '<F4>', '<Cmd>LspClangdSwitchSourceHeader<CR>',
-                { buffer = bufnr, desc = 'Switch C/C++ source and header' })
+                { buf = bufnr, desc = 'Switch C/C++ source and header' })
         end
         vim.keymap.set('n', 'K', vim.lsp.buf.hover, opts)
         vim.keymap.set('n', 'gd', vim.lsp.buf.definition, opts)
@@ -99,32 +103,39 @@ local setup = function()
         vim.keymap.set('n', 'go', vim.lsp.buf.type_definition, opts)
         vim.keymap.set('n', 'gi', function()
             require('telescope.builtin').lsp_implementations({ jump_type = 'never' })
-        end, { buffer = bufnr, desc = 'Find implementations with Telescope' })
+        end, { buf = bufnr, desc = 'Find implementations with Telescope' })
         vim.keymap.set('n', '<leader>ci', function()
             require('telescope.builtin').lsp_incoming_calls()
-        end, { buffer = bufnr, desc = 'Incoming calls: who calls this function' })
+        end, { buf = bufnr, desc = 'Incoming calls: who calls this function' })
         vim.keymap.set('n', '<leader>co', function()
             require('telescope.builtin').lsp_outgoing_calls()
-        end, { buffer = bufnr, desc = 'Outgoing calls: functions called here' })
+        end, { buf = bufnr, desc = 'Outgoing calls: functions called here' })
         vim.keymap.set('n', '<leader>cu', function()
             require('config.lsp.interface_usages').run()
-        end, { buffer = bufnr, desc = 'Go: usages of all interface methods' })
+        end, { buf = bufnr, desc = 'Go: usages of all interface methods' })
         vim.keymap.set('n', 'gr', function()
             require('telescope.builtin').lsp_references({ jump_type = 'never' })
-        end, { buffer = bufnr, desc = 'Find references with Telescope' })
+        end, { buf = bufnr, desc = 'Find references with Telescope' })
         vim.keymap.set('n', '<leader>k', vim.lsp.buf.signature_help, opts)
-        vim.keymap.set('i', '<C-l>', vim.lsp.buf.completion, opts)
+        if client:supports_method('textDocument/completion', bufnr) then
+            vim.lsp.completion.enable(true, client.id, bufnr)
+        end
+        vim.keymap.set('i', '<C-l>', vim.lsp.completion.get, opts)
         vim.keymap.set('n', '<leader>rn', vim.lsp.buf.rename, opts)
         vim.keymap.set('n', '<leader>wa', vim.lsp.buf.add_workspace_folder, opts)
         vim.keymap.set('n', '<leader>wr', vim.lsp.buf.remove_workspace_folder, opts)
         vim.keymap.set('n', '<leader>ee', vim.diagnostic.open_float,
-            { buffer = bufnr, desc = 'Show diagnostics at cursor' })
-        vim.keymap.set('n', '[d', vim.diagnostic.goto_prev, opts)
-        vim.keymap.set('n', ']d', vim.diagnostic.goto_next, opts)
+            { buf = bufnr, desc = 'Show diagnostics at cursor' })
+        vim.keymap.set('n', '[d', function()
+            vim.diagnostic.jump({ count = -1, on_jump = show_diagnostic_after_jump })
+        end, opts)
+        vim.keymap.set('n', ']d', function()
+            vim.diagnostic.jump({ count = 1, on_jump = show_diagnostic_after_jump })
+        end, opts)
         vim.keymap.set('n', '<leader>ql', vim.diagnostic.setloclist, opts)
 
         vim.keymap.set({ 'n', 'x' }, '<leader>ca', vim.lsp.buf.code_action,
-            { buffer = bufnr, desc = 'Code actions and refactorings' })
+            { buf = bufnr, desc = 'Code actions and refactorings' })
     end
 
     vim.api.nvim_create_autocmd('LspAttach', {
@@ -165,12 +176,12 @@ local setup = function()
                     context = { only = { 'source.organizeImports' }, diagnostics = {} },
                     apply = true,
                 })
-            end, { buffer = bufnr, desc = 'Go: organize imports' })
+            end, { buf = bufnr, desc = 'Go: organize imports' })
 
-            vim.api.nvim_clear_autocmds({ group = format_group, buffer = bufnr })
+            vim.api.nvim_clear_autocmds({ group = format_group, buf = bufnr })
             vim.api.nvim_create_autocmd("BufWritePre", {
               group = format_group,
-              buffer = bufnr,
+              buf = bufnr,
               callback = function()
                 vim.lsp.buf.format({ bufnr = bufnr, id = client.id, async = false })
               end,
