@@ -122,7 +122,6 @@ hl.bind("SUPER + code:53",         hl.dsp.exec_cmd("nmcli device connect wlp3s0"
 hl.bind("SUPER + code:32",         hl.dsp.exec_cmd("obsidian"))                                        -- O
 hl.bind("SUPER + code:28",         hl.dsp.exec_cmd("Telegram"))                                        -- T
 hl.bind("SUPER + code:54",         hl.dsp.exec_cmd("~/.local/bin/cursor"))                              -- C
-hl.bind("SUPER + code:31",         hl.dsp.exec_cmd("sh ~/.dotfiles/scripts/hypr-switch-layout.sh"))    -- I
 hl.bind("SUPER + SHIFT + code:32", hl.dsp.exec_cmd("sh ~/.dotfiles/scripts/open-last-screenshot.sh"))  -- O
 
 -- Browsers
@@ -190,10 +189,10 @@ hl.bind("SUPER + code:74", hl.dsp.exec_cmd("obs-cmd recording toggle"))       --
 hl.bind("SUPER + mouse:272", hl.dsp.window.drag())
 hl.bind("SUPER + mouse:273", hl.dsp.window.resize())
 
-require("xkb")
-
 hl.config({
     input = {
+        -- XKB handles Super+I and Caps Lock without a config reload.
+        kb_file = os.getenv("HOME") .. "/.config/hypr/layouts.xkb",
         repeat_rate = 70,
         repeat_delay = 290,
     },

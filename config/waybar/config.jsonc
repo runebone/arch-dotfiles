@@ -20,7 +20,7 @@
         // "mpd",
         "idle_inhibitor",
         "custom/keylogger",
-        "hyprland/language",
+        "custom/language",
         "pulseaudio",
         "network",
         "power-profiles-daemon",
@@ -41,6 +41,11 @@
         // "custom/power"
     ],
     // Modules configuration
+    "custom/language": {
+        "exec": "python3 ~/.config/waybar/language.py",
+        "return-type": "json",
+        "restart-interval": 2
+    },
     // "hyprland/workspaces": {
     //     "disable-scroll": true,
     //     "all-outputs": true,

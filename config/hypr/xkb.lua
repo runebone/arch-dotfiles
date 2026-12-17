@@ -1,1 +1,1 @@
-/home/rukost/.dotfiles/config/hypr/xkb-qwerty.lua
+xkb-qwerty.lua
