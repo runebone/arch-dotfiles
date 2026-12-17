@@ -46,7 +46,7 @@ hl.config({
     -- https://wiki.hypr.land/Configuring/Variables/#decoration
     decoration = {
         rounding = 0,
-        rounding_power = 0,
+        rounding_power = 1,
 
         -- Change transparency of focused and unfocused windows
         active_opacity = 1.0,
