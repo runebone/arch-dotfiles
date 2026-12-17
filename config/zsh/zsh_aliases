@@ -61,6 +61,7 @@ alias cdx='cd ~/.dotfiles/config/x11 && l'
 alias  cb='cd ~/Code/bmstu && l'
 alias   c='cd ~/Code && l'
 alias cdw='cd ~/Work && l'
+alias cdev='cd ~/Work/dev && l'
 alias cdh='cd ~/.config/hypr && l'
 alias cdws='cd ~/.local/work-scripts && l'
 alias cac='cd ~/.cache && l'
@@ -98,197 +99,371 @@ alias hl='hyprland'
 
 alias first="awk '{print \$1}'"
 
-# git worktree: interactive project/mode/branch selection via fzf, creates worktree and cds into it
-function gwtx() {
-    local -a fzf_base=(fzf --height=40% --layout=reverse --border)
+alias cage="claude-cage"
 
-    # Step 1: Project
-    local project
-    project=$(printf "backend\nfrontend" | "${fzf_base[@]}" --prompt="Project > ")
-    [[ -z "$project" ]] && { echo "Cancelled."; return 0 }
+# # git worktree: interactive project/mode/branch selection via fzf, creates worktree and cds into it
+# function gwtx() {
+#     local -a fzf_base=(fzf --height=40% --layout=reverse --border)
+#
+#     # Step 1: Project
+#     local project
+#     project=$(printf "backend\nchat-api\nfrontend" | "${fzf_base[@]}" --prompt="Project > ")
+#     [[ -z "$project" ]] && { echo "Cancelled."; return 0 }
+#
+#     local bare_dir work_dir
+#     if [[ "$project" == "backend" ]]; then
+#         bare_dir="$HOME/Work/bare"
+#         work_dir="$HOME/Work"
+#     elif [[ "$project" == "frontend" ]]; then
+#         bare_dir="$HOME/Work/frontend/bare"
+#         work_dir="$HOME/Work/frontend"
+#     else
+#         bare_dir="$HOME/Work/bare-chat"
+#         work_dir="$HOME/Work"
+#     fi
+#
+#     if [[ ! -d "$bare_dir" ]]; then
+#         echo "Error: bare repo not found at $bare_dir"
+#         return 1
+#     fi
+#
+#     # Step 2: Mode
+#     local mode
+#     mode=$(printf "existing branch\nsuffix to existing\nnew branch" | "${fzf_base[@]}" --prompt="[$project] Mode > ")
+#     [[ -z "$mode" ]] && { echo "Cancelled."; return 0 }
+#
+#     # Helper: pick branch (strips *, +, spaces; deduplicates; shows commit preview)
+#     _gwtx_pick_branch() {
+#         git -C "$bare_dir" branch -a \
+#             | sed 's|^[*+ ]*||; s|^remotes/origin/||' \
+#             | grep -v '^HEAD' \
+#             | sort -u \
+#             | fzf --height=50% --layout=reverse --border \
+#                 --prompt="$1" \
+#                 --preview="git -C $bare_dir log --oneline --color=always --decorate {} 2>/dev/null | head -20" \
+#                 --preview-window=right:60%
+#     }
+#
+#     # Helper: pick local branch, already-in-worktree branches (+ prefix) sorted first; remote-only branches appended
+#     _gwtx_pick_existing_branch() {
+#         {
+#             git -C "$bare_dir" branch | grep '^+ ' | sed 's|^+ ||'
+#             git -C "$bare_dir" branch | grep -v '^+ ' | sed 's|^[* ]*||'
+#             git -C "$bare_dir" branch -r | sed 's|^[*+ ]*||; s|^origin/||' | grep -v '^HEAD'
+#         } | awk '!seen[$0]++' \
+#           | fzf --height=50% --layout=reverse --border \
+#                 --prompt="$1" \
+#                 --preview="git -C $bare_dir log --oneline --color=always --decorate {} 2>/dev/null | head -20" \
+#                 --preview-window=right:60%
+#     }
+#
+#     local new_branch worktree_path
+#
+#     if [[ "$mode" == "new branch" ]]; then
+#         # Step 3: Type
+#         local type
+#         type=$(printf "temp\ntest\nfeat\nfix\nhotfix\nrefactor\nchore\ndocs" | "${fzf_base[@]}" --prompt="[$project] Type > ")
+#         [[ -z "$type" ]] && { echo "Cancelled."; return 0 }
+#
+#         # Step 4: Name
+#         echo -n "[$project] Name: "
+#         read -r name
+#         [[ -z "$name" ]] && { echo "Cancelled."; return 0 }
+#
+#         # Step 5: Base branch
+#         local base
+#         base=$(_gwtx_pick_branch "[$project] Base branch > ")
+#         [[ -z "$base" ]] && { echo "Cancelled."; return 0 }
+#
+#         new_branch="$type/$name"
+#         worktree_path="$work_dir/${new_branch//\//-}"
+#
+#         echo ""
+#         echo "  Project:  $project"
+#         echo "  Worktree: $worktree_path"
+#         echo "  Branch:   $new_branch"
+#         echo "  Based on: $base"
+#         echo ""
+#
+#         git -C "$bare_dir" worktree add "$worktree_path" "$base" -b "$new_branch" || return 1
+#
+#     elif [[ "$mode" == "suffix to existing" ]]; then
+#         # Step 3: Existing branch
+#         local branch
+#         branch=$(_gwtx_pick_branch "[$project] Base branch > ")
+#         [[ -z "$branch" ]] && { echo "Cancelled."; return 0 }
+#
+#         # Step 4: Suffix
+#         echo -n "[$project] Suffix (e.g. 42-add-feature): "
+#         read -r suffix
+#         [[ -z "$suffix" ]] && { echo "Cancelled."; return 0 }
+#
+#         new_branch="${branch}-${suffix}"
+#         worktree_path="$work_dir/$suffix"
+#
+#         echo ""
+#         echo "  Project:  $project"
+#         echo "  Worktree: $worktree_path"
+#         echo "  Branch:   $new_branch"
+#         echo "  Based on: $branch"
+#         echo ""
+#
+#         git -C "$bare_dir" worktree add "$worktree_path" "$branch" -b "$new_branch" || return 1
+#
+#     else
+#         # Step 3: Existing branch — checkout as-is, no new branch created
+#         local branch
+#         branch=$(_gwtx_pick_existing_branch "[$project] Branch > ")
+#         [[ -z "$branch" ]] && { echo "Cancelled."; return 0 }
+#
+#         # If branch is already checked out in a worktree — just cd there
+#         local existing_path
+#         existing_path=$(git -C "$bare_dir" worktree list | grep "\[$branch\]" | awk '{print $1}')
+#         if [[ -n "$existing_path" ]]; then
+#             echo "Already checked out: $existing_path"
+#             cd "$existing_path"
+#             return 0
+#         fi
+#
+#         # folder name: slashes → dashes
+#         worktree_path="$work_dir/${branch//\//-}"
+#
+#         echo ""
+#         echo "  Project:  $project"
+#         echo "  Worktree: $worktree_path"
+#         echo "  Branch:   $branch"
+#         echo ""
+#
+#         git -C "$bare_dir" worktree add "$worktree_path" "$branch" || return 1
+#     fi
+#
+#     cd "$worktree_path"
+# }
+#
+# # git worktree remove: select worktree via fzf, auto-detects project from cwd
+# function gwtrmx() {
+#     local -a fzf_base=(fzf --height=40% --layout=reverse --border)
+#     local cwd="$PWD"
+#
+#     # Auto-detect project from current directory, otherwise ask
+#     local project bare_dir
+#     if [[ "$cwd" == "$HOME/Work/frontend"* && "$cwd" != "$HOME/Work/frontend/bare"* ]]; then
+#         project="frontend"
+#         bare_dir="$HOME/Work/frontend/bare"
+#     elif [[ "$cwd" == "$HOME/Work"* && "$cwd" != "$HOME/Work/bare"* && "$cwd" != "$HOME/Work/frontend"* ]]; then
+#         project="backend"
+#         bare_dir="$HOME/Work/bare"
+#     else
+#         project=$(printf "backend\nfrontend" | "${fzf_base[@]}" --prompt="Project > ")
+#         [[ -z "$project" ]] && { echo "Cancelled."; return 0 }
+#         if [[ "$project" == "backend" ]]; then
+#             bare_dir="$HOME/Work/bare"
+#         else
+#             bare_dir="$HOME/Work/frontend/bare"
+#         fi
+#     fi
+#
+#     # Pre-fill fzf query with current worktree name if we're inside one
+#     local query=""
+#     local wt_path
+#     while IFS= read -r wt_path; do
+#         if [[ "$cwd" == "$wt_path"* ]]; then
+#             query=$(basename "$wt_path")
+#             break
+#         fi
+#     done < <(git -C "$bare_dir" worktree list | grep -v '(bare)' | awk '{print $1}')
+#
+#     local selected
+#     selected=$(
+#         git -C "$bare_dir" worktree list \
+#             | grep -v '(bare)' \
+#             | "${fzf_base[@]}" \
+#                 --prompt="[$project] Remove worktree > " \
+#                 --query="$query" \
+#                 --no-preview
+#     )
+#     [[ -z "$selected" ]] && { echo "Cancelled."; return 0 }
+#
+#     local worktree_path
+#     worktree_path=$(echo "$selected" | awk '{print $1}')
+#
+#     # If removing current worktree — cd out first
+#     if [[ "$cwd" == "$worktree_path"* ]]; then
+#         cd "$bare_dir"
+#     fi
+#
+#     echo ""
+#     echo "  Removing: $worktree_path"
+#     echo ""
+#
+#     git -C "$bare_dir" worktree remove "$worktree_path"
+# }
 
-    local bare_dir work_dir
-    if [[ "$project" == "backend" ]]; then
-        bare_dir="$HOME/Work/bare"
-        work_dir="$HOME/Work"
-    else
-        bare_dir="$HOME/Work/frontend/bare"
-        work_dir="$HOME/Work/frontend"
-    fi
-
-    if [[ ! -d "$bare_dir" ]]; then
-        echo "Error: bare repo not found at $bare_dir"
-        return 1
-    fi
-
-    # Step 2: Mode
-    local mode
-    mode=$(printf "existing branch\nsuffix to existing\nnew branch" | "${fzf_base[@]}" --prompt="[$project] Mode > ")
-    [[ -z "$mode" ]] && { echo "Cancelled."; return 0 }
-
-    # Helper: pick branch (strips *, +, spaces; deduplicates; shows commit preview)
-    _gwtx_pick_branch() {
-        git -C "$bare_dir" branch -a \
-            | sed 's|^[*+ ]*||; s|^remotes/origin/||' \
-            | grep -v '^HEAD' \
-            | sort -u \
-            | fzf --height=50% --layout=reverse --border \
-                --prompt="$1" \
-                --preview="git -C $bare_dir log --oneline --color=always --decorate {} 2>/dev/null | head -20" \
-                --preview-window=right:60%
-    }
-
-    # Helper: pick local branch, already-in-worktree branches (+ prefix) sorted first; remote-only branches appended
-    _gwtx_pick_existing_branch() {
-        {
-            git -C "$bare_dir" branch | grep '^+ ' | sed 's|^+ ||'
-            git -C "$bare_dir" branch | grep -v '^+ ' | sed 's|^[* ]*||'
-            git -C "$bare_dir" branch -r | sed 's|^[*+ ]*||; s|^origin/||' | grep -v '^HEAD'
-        } | awk '!seen[$0]++' \
-          | fzf --height=50% --layout=reverse --border \
-                --prompt="$1" \
-                --preview="git -C $bare_dir log --oneline --color=always --decorate {} 2>/dev/null | head -20" \
-                --preview-window=right:60%
-    }
-
-    local new_branch worktree_path
-
-    if [[ "$mode" == "new branch" ]]; then
-        # Step 3: Type
-        local type
-        type=$(printf "temp\ntest\nfeat\nfix\nhotfix\nrefactor\nchore\ndocs" | "${fzf_base[@]}" --prompt="[$project] Type > ")
-        [[ -z "$type" ]] && { echo "Cancelled."; return 0 }
-
-        # Step 4: Name
-        echo -n "[$project] Name: "
-        read -r name
-        [[ -z "$name" ]] && { echo "Cancelled."; return 0 }
-
-        # Step 5: Base branch
-        local base
-        base=$(_gwtx_pick_branch "[$project] Base branch > ")
-        [[ -z "$base" ]] && { echo "Cancelled."; return 0 }
-
-        new_branch="$type/$name"
-        worktree_path="$work_dir/${new_branch//\//-}"
-
-        echo ""
-        echo "  Project:  $project"
-        echo "  Worktree: $worktree_path"
-        echo "  Branch:   $new_branch"
-        echo "  Based on: $base"
-        echo ""
-
-        git -C "$bare_dir" worktree add "$worktree_path" "$base" -b "$new_branch" || return 1
-
-    elif [[ "$mode" == "suffix to existing" ]]; then
-        # Step 3: Existing branch
-        local branch
-        branch=$(_gwtx_pick_branch "[$project] Base branch > ")
-        [[ -z "$branch" ]] && { echo "Cancelled."; return 0 }
-
-        # Step 4: Suffix
-        echo -n "[$project] Suffix (e.g. 42-add-feature): "
-        read -r suffix
-        [[ -z "$suffix" ]] && { echo "Cancelled."; return 0 }
-
-        new_branch="${branch}-${suffix}"
-        worktree_path="$work_dir/$suffix"
-
-        echo ""
-        echo "  Project:  $project"
-        echo "  Worktree: $worktree_path"
-        echo "  Branch:   $new_branch"
-        echo "  Based on: $branch"
-        echo ""
-
-        git -C "$bare_dir" worktree add "$worktree_path" "$branch" -b "$new_branch" || return 1
-
-    else
-        # Step 3: Existing branch — checkout as-is, no new branch created
-        local branch
-        branch=$(_gwtx_pick_existing_branch "[$project] Branch > ")
-        [[ -z "$branch" ]] && { echo "Cancelled."; return 0 }
-
-        # If branch is already checked out in a worktree — just cd there
-        local existing_path
-        existing_path=$(git -C "$bare_dir" worktree list | grep "\[$branch\]" | awk '{print $1}')
-        if [[ -n "$existing_path" ]]; then
-            echo "Already checked out: $existing_path"
-            cd "$existing_path"
-            return 0
-        fi
-
-        # folder name: slashes → dashes
-        worktree_path="$work_dir/${branch//\//-}"
-
-        echo ""
-        echo "  Project:  $project"
-        echo "  Worktree: $worktree_path"
-        echo "  Branch:   $branch"
-        echo ""
-
-        git -C "$bare_dir" worktree add "$worktree_path" "$branch" || return 1
-    fi
-
-    cd "$worktree_path"
+_wt_fzf() {
+  local -a tty_options
+  # Read keys from the terminal that displays the picker.
+  [[ -t 2 ]] && tty_options=(--no-tty-default)
+  command fzf "${tty_options[@]}" --no-multi \
+    --bind 'up:up,down:down,tab:down,btab:up,ctrl-n:down,ctrl-p:up' "$@"
 }
 
-# git worktree remove: select worktree via fzf, auto-detects project from cwd
-function gwtrmx() {
-    local -a fzf_base=(fzf --height=40% --layout=reverse --border)
-    local cwd="$PWD"
+wt() {
+  local selected
+  selected=$(
+    cd "$HOME/Work" || exit 1
+    local dir
+    for dir in */*/.git(N); do
+      print -r -- "${dir:h}"
+    done | _wt_fzf
+  ) || return
+  cd -- "$HOME/Work/$selected"
+}
 
-    # Auto-detect project from current directory, otherwise ask
-    local project bare_dir
-    if [[ "$cwd" == "$HOME/Work/frontend"* && "$cwd" != "$HOME/Work/frontend/bare"* ]]; then
-        project="frontend"
-        bare_dir="$HOME/Work/frontend/bare"
-    elif [[ "$cwd" == "$HOME/Work"* && "$cwd" != "$HOME/Work/bare"* && "$cwd" != "$HOME/Work/frontend"* ]]; then
-        project="backend"
-        bare_dir="$HOME/Work/bare"
-    else
-        project=$(printf "backend\nfrontend" | "${fzf_base[@]}" --prompt="Project > ")
-        [[ -z "$project" ]] && { echo "Cancelled."; return 0 }
-        if [[ "$project" == "backend" ]]; then
-            bare_dir="$HOME/Work/bare"
-        else
-            bare_dir="$HOME/Work/frontend/bare"
-        fi
+# Create a branch and enter its worktree next to the repository's .bare.
+wtn() {
+  emulate -L zsh
+  if (( $# > 1 )); then
+    print -u2 'Usage: wtn [branch]'
+    return 2
+  fi
+  if (( ! $+commands[fzf] )); then
+    print -u2 'wtn: fzf is required'
+    return 1
+  fi
+
+  local work_root=${WT_ROOT:-$HOME/Work}
+  local repo=${PWD:A} entry
+  while [[ $repo != / && ! -d $repo/.bare ]]; do
+    repo=${repo:h}
+  done
+  if [[ ! -d $repo/.bare ]]; then
+    local -a repos=("$work_root"/*/.bare(N/))
+    if (( ! ${#repos} )); then
+      print -u2 "wtn: no repositories with .bare in $work_root"
+      return 1
     fi
+    repo=$(
+      for entry in "${repos[@]}"; do
+        print -r -- "${entry:h:t}"
+      done | _wt_fzf --height=45% --layout=reverse --prompt='Repository > '
+    ) || return
+    repo=$work_root/$repo
+  fi
 
-    # Pre-fill fzf query with current worktree name if we're inside one
-    local query=""
-    local wt_path
-    while IFS= read -r wt_path; do
-        if [[ "$cwd" == "$wt_path"* ]]; then
-            query=$(basename "$wt_path")
-            break
-        fi
-    done < <(git -C "$bare_dir" worktree list | grep -v '(bare)' | awk '{print $1}')
+  local branch=${1-} destination
+  if [[ -z $branch ]]; then
+    read -r 'branch?New branch: ' || return
+    [[ -n $branch ]] || return 0
+  fi
+  if [[ $branch == -* ]] || ! git check-ref-format "refs/heads/$branch"; then
+    print -u2 "wtn: invalid branch name: $branch"
+    return 1
+  fi
+  destination=$repo/${branch//\//-}
+  if [[ -e $destination || -L $destination ]]; then
+    print -u2 "wtn: path already exists: $destination"
+    return 1
+  fi
 
-    local selected
-    selected=$(
-        git -C "$bare_dir" worktree list \
-            | grep -v '(bare)' \
-            | "${fzf_base[@]}" \
-                --prompt="[$project] Remove worktree > " \
-                --query="$query" \
-                --no-preview
-    )
-    [[ -z "$selected" ]] && { echo "Cancelled."; return 0 }
+  local bare=$repo/.bare head preferred refs ref choice
+  head=$(git --git-dir="$bare" symbolic-ref --quiet HEAD)
+  preferred=$(git --git-dir="$bare" symbolic-ref --quiet refs/remotes/origin/HEAD)
+  if [[ -z $preferred && $head == refs/heads/* ]]; then
+    preferred=refs/remotes/origin/${head#refs/heads/}
+  fi
+  if [[ -z $preferred ]] || ! git --git-dir="$bare" show-ref --verify --quiet "$preferred"; then
+    preferred=$head
+  fi
+  refs=$(git --git-dir="$bare" for-each-ref --sort=-committerdate \
+    --format='%(if)%(symref)%(then)%(else)%(refname)%(end)' refs/heads refs/remotes) || return
+  local -a bases=("${(@f)refs}")
+  choice=$(
+    {
+      if [[ -n $preferred && ${bases[(Ie)$preferred]} != 0 ]]; then
+        print -r -- "${preferred#refs/}"$'\t'"$preferred"
+      fi
+      for ref in "${bases[@]}"; do
+        [[ -n $ref && $ref != $preferred ]] || continue
+        print -r -- "${ref#refs/}"$'\t'"$ref"
+      done
+    } | _wt_fzf --height=45% --layout=reverse --no-sort --delimiter=$'\t' --with-nth=1 --prompt='Base branch > '
+  ) || return
 
-    local worktree_path
-    worktree_path=$(echo "$selected" | awk '{print $1}')
+  git --git-dir="$bare" worktree add --no-track -b "$branch" -- "$destination" "${choice##*$'\t'}" || return
+  cd -- "$destination"
+}
 
-    # If removing current worktree — cd out first
-    if [[ "$cwd" == "$worktree_path"* ]]; then
-        cd "$bare_dir"
-    fi
+# Remove a linked worktree selected in fzf, preserving its branch.
+wtr() {
+  emulate -L zsh
+  if (( $# )); then
+    print -u2 'Usage: wtr'
+    return 2
+  fi
+  if (( ! $+commands[fzf] )); then
+    print -u2 'wtr: fzf is required'
+    return 1
+  fi
 
-    echo ""
-    echo "  Removing: $worktree_path"
-    echo ""
+  local work_root=${WT_ROOT:-$HOME/Work}
+  local current=${PWD:A} repo=${PWD:A} bare
+  while [[ $repo != / && ! -d $repo/.bare ]]; do
+    repo=${repo:h}
+  done
 
-    git -C "$bare_dir" worktree remove "$worktree_path"
+  local -a repos
+  if [[ -d $repo/.bare ]]; then
+    repos=("$repo/.bare")
+  else
+    repos=("$work_root"/*/.bare(N/))
+  fi
+
+  local field dir branch selected
+  local -a entries
+  for bare in "${repos[@]}"; do
+    dir='' branch=''
+    while IFS= read -r -d '' field; do
+      case $field in
+        'worktree '*) dir=${field#worktree } ;;
+        'branch '*) branch=${field#branch refs/heads/} ;;
+        bare) dir='' ;;
+        '')
+          if [[ -n $dir && -d $dir ]]; then
+            entries+=("${branch:-(detached)}"$'\t'"$dir")
+          fi
+          dir='' branch=''
+          ;;
+      esac
+    done < <(git --git-dir="$bare" worktree list --porcelain -z)
+  done
+  if (( ! ${#entries} )); then
+    print -u2 'wtr: no worktrees found'
+    return 1
+  fi
+
+  selected=$(
+    printf '%s\0' "${entries[@]}" | _wt_fzf --height=45% --layout=reverse --read0 --print0 \
+      --prompt='Remove worktree > '
+  ) || return
+
+  selected=${selected%$'\0'}
+  local target=${selected#*$'\t'} ignored answer
+  bare=$(git -C "$target" rev-parse --path-format=absolute --git-common-dir) || return
+  ignored=$(git -C "$target" ls-files --others --ignored --exclude-standard --directory) || return
+  if [[ -n $ignored ]]; then
+    print -u2 -r -- "Ignored files in $target:"
+    print -u2 -r -- "$ignored"
+    read -r 'answer?Delete these files with the worktree? [y/N] ' || return
+    [[ $answer == [yY] ]] || return 1
+  fi
+
+  local target_real=${target:A}
+  if [[ $current == "$target_real" || $current == "$target_real"/* ]]; then
+    cd -- "${bare:h}" || return
+    git --git-dir="$bare" worktree remove -- "$target" && return 0
+    local remove_status=$?
+    cd -- "$current"
+    return "$remove_status"
+  fi
+  git --git-dir="$bare" worktree remove -- "$target"
 }
