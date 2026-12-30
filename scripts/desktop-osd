@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+case "$1" in
+    volume)
+        pamixer "$2" ${3:+"$3"}
+        value=$(pamixer --get-volume)
+        label="Volume  $value%"
+        if [ "$(pamixer --get-mute)" = true ]; then
+            label="Volume muted"
+            value=0
+        fi ;;
+    mic)
+        pactl set-source-mute @DEFAULT_SOURCE@ toggle
+        case "$(LC_ALL=C pactl get-source-mute @DEFAULT_SOURCE@)" in
+            *yes) label="Microphone muted" ;;
+            *) label="Microphone on" ;;
+        esac ;;
+    brightness)
+        brightnessctl -q set "$2"
+        value=$((100 * $(brightnessctl get) / $(brightnessctl max)))
+        label="Brightness  $value%"
+        if grep -qsx connected /sys/class/drm/card*-HDMI-A-1/status; then
+            ddcutil setvcp 10 "$3" 5 >/dev/null 2>&1 &
+        fi ;;
+    *) exit 1 ;;
+esac
+id_file="${XDG_RUNTIME_DIR:?}/desktop-osd.id"
+id=$(cat "$id_file" 2>/dev/null || echo 0)
+set -- -a desktop-osd -e -t 1050 -p -r "${id:-0}"
+if [ -n "${value:-}" ]; then set -- "$@" -h "int:value:$value"; fi
+notify-send "$@" "$label" > "$id_file"

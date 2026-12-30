@@ -1,11 +1,32 @@
 * {
-  background:       #282828;
-  background-alt:   #3c3836;
-  foreground:       #ebdbb2;
-  selected:         #458588;
-  active:           #83a598;
-  urgent:           #cc241d;
-  border-color:     #928374;
-  border:           2px;
-  padding:          5px;
+    surface: #111110;
+    text: #d4d1cb;
+    dim: #96948f;
+    accent: #fce8c3;
+    alert: #ff897c;
+    background-color: transparent;
+    text-color: @text;
 }
+window {
+    width: 560px;
+    background-color: @surface;
+    border: 1px;
+    border-color: #baa67f;
+    padding: 14px;
+}
+mainbox { children: [ inputbar, message, listview ]; spacing: 8px; }
+inputbar {
+    padding: 6px 10px 12px;
+    border: 0 0 1px;
+    border-color: #353432;
+    spacing: 14px;
+    children: [ prompt, entry ];
+}
+prompt { text-color: @accent; }
+entry { placeholder: "Search…"; placeholder-color: @dim; }
+listview { lines: 8; fixed-height: false; spacing: 2px; }
+element { padding: 8px 10px; spacing: 10px; }
+element selected { background-color: #302d28; text-color: @accent; }
+element urgent { text-color: @alert; }
+element-text { vertical-align: 0.5; text-color: inherit; }
+element-icon { size: 18px; }

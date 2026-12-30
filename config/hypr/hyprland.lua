@@ -28,75 +28,60 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("waybar")
     hl.exec_cmd("sleep 1 && QT_QPA_PLATFORM=xcb AmneziaVPN")
     hl.exec_cmd("fcitx5 -d")
-    -- hl.exec_cmd("wofi --show drun")
+    hl.exec_cmd("~/.dotfiles/scripts/desktop-clipboard watch")
 end)
 
--- === APPEARANCE: NO ANIMATIONS, NO BORDERS, NO EFFECTS ===
+-- === APPEARANCE ===
 hl.config({
     general = {
-        gaps_in = 4,
-        gaps_out = 8,
-        border_size = 0,
-        col = {
-            active_border = "rgba(00000000)",
-            inactive_border = "rgba(00000000)",
-        },
+        gaps_in = 2,
+        gaps_out = 4,
+        border_size = 1,
+        col = { active_border = "rgb(baa67f)", inactive_border = "rgba(00000000)" },
     },
-
-    -- https://wiki.hypr.land/Configuring/Variables/#decoration
     decoration = {
         rounding = 0,
-        rounding_power = 1,
-
-        -- Change transparency of focused and unfocused windows
-        active_opacity = 1.0,
-        inactive_opacity = 1.0,
-
-        shadow = {
-            enabled = true,
-            range = 12,
-            render_power = 3,
-            color = "rgba(1a1a1aee)",
-        },
-
-        -- https://wiki.hypr.land/Configuring/Variables/#blur
-        blur = {
-            enabled = true,
-            size = 3,
-            passes = 1,
-
-            vibrancy = 0.1696,
-        },
+        shadow = { enabled = false },
+        blur = { enabled = false },
     },
-
-    animations = {
-        enabled = false,
+    animations = { enabled = false },
+    group = {
+        col = { border_active = "rgb(baa67f)", border_inactive = "rgb(353432)" },
+        groupbar = {
+            col = { active = "rgb(baa67f)", inactive = "rgb(353432)" },
+            text_color = "rgb(fce8c3)",
+            text_color_inactive = "rgb(96948f)",
+            font_family = "Adwaita Sans",
+        },
     },
 })
 
--- Default animations, see https://wiki.hypr.land/Configuring/Animations/ for more
-hl.curve("easeOutQuint",   { type = "bezier", points = { {0.23, 1},    {0.32, 1}   } })
-hl.curve("easeInOutCubic", { type = "bezier", points = { {0.65, 0.05}, {0.36, 1}   } })
-hl.curve("linear",         { type = "bezier", points = { {0, 0},       {1, 1}      } })
-hl.curve("almostLinear",   { type = "bezier", points = { {0.5, 0.5},   {0.75, 1.0} } })
-hl.curve("quick",          { type = "bezier", points = { {0.15, 0},    {0.1, 1}    } })
-
-hl.animation({ leaf = "global",        enabled = true, speed = 10,   bezier = "default" })
-hl.animation({ leaf = "border",        enabled = true, speed = 5.39, bezier = "easeOutQuint" })
-hl.animation({ leaf = "windows",       enabled = true, speed = 1.79, bezier = "easeOutQuint" })
-hl.animation({ leaf = "windowsIn",     enabled = true, speed = 1.1,  bezier = "easeOutQuint", style = "popin 87%" })
-hl.animation({ leaf = "windowsOut",    enabled = true, speed = 1.49, bezier = "linear",       style = "popin 87%" })
-hl.animation({ leaf = "fadeIn",        enabled = true, speed = 0.73, bezier = "almostLinear" })
-hl.animation({ leaf = "fadeOut",       enabled = true, speed = 0.46, bezier = "almostLinear" })
-hl.animation({ leaf = "fade",          enabled = true, speed = 1.03, bezier = "quick" })
-hl.animation({ leaf = "layers",        enabled = true, speed = 3.81, bezier = "easeOutQuint" })
-hl.animation({ leaf = "layersIn",      enabled = true, speed = 4,    bezier = "easeOutQuint", style = "fade" })
-hl.animation({ leaf = "layersOut",     enabled = true, speed = 1.5,  bezier = "linear",       style = "fade" })
-hl.animation({ leaf = "fadeLayersIn",  enabled = true, speed = 1.79, bezier = "almostLinear" })
-hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1.39, bezier = "almostLinear" })
-hl.animation({ leaf = "workspaces",    enabled = true, speed = 1.94, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "workspacesIn",  enabled = true, speed = 1.21, bezier = "almostLinear", style = "fade" })
-hl.animation({ leaf = "workspacesOut", enabled = true, speed = 1.94, bezier = "almostLinear", style = "fade" })
+hl.workspace_rule({ workspace = "w[tv1]", gaps_in = 0, gaps_out = 0 })
+hl.window_rule({
+    name = "single-tiled-window",
+    match = { float = false, workspace = "w[tv1]" },
+    border_size = 0,
+})
+hl.window_rule({
+    name = "volume-control",
+    match = { class = "^(org.pulseaudio.pavucontrol|pavucontrol)$" },
+    float = true, center = true, size = "800 540",
+})
+hl.window_rule({
+    name = "file-picker",
+    match = { title = "^(Open File|Open Files|Save As|Select a File|Select Folder|Открыть файл|Выберите файл|Сохранить как|Выберите папку)$" },
+    float = true, center = true,
+})
+hl.window_rule({
+    name = "picture-in-picture",
+    match = { title = "^(Picture-in-Picture|Picture in picture|Картинка в картинке)$" },
+    float = true, pin = true,
+})
+hl.window_rule({
+    name = "scratch-terminal",
+    match = { class = "^scratch-terminal$" },
+    workspace = "special:term", float = true, center = true, size = "monitor_w*0.78 monitor_h*0.65",
+})
 
 -- See https://wiki.hypr.land/Configuring/Gestures
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
@@ -107,7 +92,7 @@ local term = "alacritty"
 -- === KEYBINDINGS ===
 -- NOTE: raw X keycodes are kept as `code:NN` so binds stay layout-independent.
 
-hl.bind("SUPER + Z",         hl.dsp.exec_cmd("hyprlock"))
+hl.bind("SUPER + Z",         hl.dsp.exec_cmd("hyprlock --grace 0"))
 hl.bind("SUPER + SHIFT + Z", hl.dsp.exit())
 
 -- Launchers and system tools
@@ -128,21 +113,21 @@ hl.bind("SUPER + SHIFT + code:32", hl.dsp.exec_cmd("sh ~/.dotfiles/scripts/open-
 hl.bind("SUPER + code:25", hl.dsp.exec_cmd("firefox"))  -- W
 hl.bind("SUPER + code:26", hl.dsp.exec_cmd("chromium")) -- E
 
--- Audio
-hl.bind("SUPER + code:58",         hl.dsp.exec_cmd("pactl set-source-mute @DEFAULT_SOURCE@ toggle")) -- M
-hl.bind("code:156",                hl.dsp.exec_cmd("pactl set-source-mute @DEFAULT_SOURCE@ toggle")) -- M
-hl.bind("SUPER + SHIFT + code:58", hl.dsp.exec_cmd("pamixer -t"))                                    -- M
-hl.bind("code:121",                hl.dsp.exec_cmd("pamixer -t"))                                    -- M
-hl.bind("SUPER + code:20", hl.dsp.exec_cmd("pamixer -d 5"), { locked = true, repeating = true }) -- MINUS
-hl.bind("code:122",        hl.dsp.exec_cmd("pamixer -d 5"), { locked = true, repeating = true }) -- MINUS
-hl.bind("SUPER + code:21", hl.dsp.exec_cmd("pamixer -i 5"), { locked = true, repeating = true }) -- EQUAL
-hl.bind("code:123",        hl.dsp.exec_cmd("pamixer -i 5"), { locked = true, repeating = true }) -- EQUAL
-
--- Brightness
-hl.bind("SUPER + SHIFT + code:111", hl.dsp.exec_cmd("brightnessctl set +1%; ddcutil setvcp 10 + 5"), { locked = true, repeating = true }) -- UP
-hl.bind("code:233",                 hl.dsp.exec_cmd("brightnessctl set +5%; ddcutil setvcp 10 + 5"), { locked = true, repeating = true }) -- UP
-hl.bind("SUPER + SHIFT + code:116", hl.dsp.exec_cmd("brightnessctl set 1%-; ddcutil setvcp 10 - 5"), { locked = true, repeating = true }) -- DOWN
-hl.bind("code:232",                 hl.dsp.exec_cmd("brightnessctl set 5%-; ddcutil setvcp 10 - 5"), { locked = true, repeating = true }) -- DOWN
+-- Audio and brightness
+local function osd(keys, action, repeatable)
+    for _, key in ipairs(keys) do
+        hl.bind(key, hl.dsp.exec_cmd("~/.dotfiles/scripts/desktop-osd " .. action),
+            { locked = repeatable, repeating = repeatable })
+    end
+end
+osd({ "SUPER + code:58", "code:156" }, "mic", false)
+osd({ "SUPER + SHIFT + code:58", "code:121" }, "volume -t", false)
+osd({ "SUPER + code:20", "code:122" }, "volume -d 5", true)
+osd({ "SUPER + code:21", "code:123" }, "volume -i 5", true)
+osd({ "SUPER + SHIFT + code:111" }, "brightness +1% +", true)
+osd({ "SUPER + SHIFT + code:116" }, "brightness 1%- -", true)
+osd({ "code:233" }, "brightness +5% +", true)
+osd({ "code:232" }, "brightness 5%- -", true)
 
 -- Screenshot full
 hl.bind("SUPER + code:39", hl.dsp.exec_cmd("sh ~/.dotfiles/scripts/screenshot-full")) -- S
@@ -156,17 +141,34 @@ for i = 1, 9 do
     hl.bind("SUPER + SHIFT + code:" .. (9 + i), hl.dsp.window.move({ workspace = i })) -- 1..9
 end
 
--- Focus move
-hl.bind("SUPER + code:43", hl.dsp.focus({ direction = "left" }))  -- H
-hl.bind("SUPER + code:44", hl.dsp.focus({ direction = "down" }))  -- J
-hl.bind("SUPER + code:45", hl.dsp.focus({ direction = "up" }))    -- K
-hl.bind("SUPER + code:46", hl.dsp.focus({ direction = "right" })) -- L
+-- H/J/K/L: focus, swap, resize
+for i, direction in ipairs({ "left", "down", "up", "right" }) do
+    local key = "code:" .. (42 + i)
+    local step = (i == 1 or i == 3) and -60 or 60
+    local horizontal = i == 1 or i == 4
+    hl.bind("SUPER + " .. key, hl.dsp.focus({ direction = direction }))
+    hl.bind("SUPER + SHIFT + " .. key, hl.dsp.window.swap({ direction = direction }))
+    hl.bind("SUPER + CTRL + " .. key, hl.dsp.window.resize({
+        x = horizontal and step or 0, y = horizontal and 0 or step, relative = true,
+    }), { repeating = true })
+end
 
--- Move window
-hl.bind("SUPER + SHIFT + code:43", hl.dsp.window.swap({ direction = "left" }))  -- H
-hl.bind("SUPER + SHIFT + code:44", hl.dsp.window.swap({ direction = "down" }))  -- J
-hl.bind("SUPER + SHIFT + code:45", hl.dsp.window.swap({ direction = "up" }))    -- K
-hl.bind("SUPER + SHIFT + code:46", hl.dsp.window.swap({ direction = "right" })) -- L
+hl.bind("SUPER + code:23", hl.dsp.focus({ workspace = "previous" })) -- Tab
+hl.bind("SUPER + code:38", function() -- A
+    local last = hl.get_last_window()
+    if last then hl.dispatch(hl.dsp.focus({ window = last })) end
+end)
+hl.bind("SUPER + code:65", function() -- Space
+    if #hl.get_windows({ class = "scratch-terminal" }) == 0 then
+        hl.exec_cmd(term .. " --class scratch-terminal")
+    else
+        hl.dispatch(hl.dsp.workspace.toggle_special("term"))
+    end
+end)
+hl.bind("SUPER + code:55", hl.dsp.exec_cmd("~/.dotfiles/scripts/desktop-clipboard pick")) -- V
+hl.bind("SUPER + code:56", hl.dsp.exec_cmd("pkill -USR1 -x waybar")) -- B
+hl.bind("SUPER + code:42", hl.dsp.group.toggle()) -- G
+hl.bind("SUPER + code:9", hl.dsp.exec_cmd("rofi -show window")) -- Escape
 
 -- Resize window
 hl.bind("SUPER + code:34", hl.dsp.window.resize({ x = -120, y = 0, relative = true }), { locked = true, repeating = true }) -- bracketleft
@@ -175,7 +177,6 @@ hl.bind("SUPER + code:35", hl.dsp.window.resize({ x = 120, y = 0, relative = tru
 -- Window mode toggles
 hl.bind("SUPER + code:41",         hl.dsp.window.fullscreen())                 -- F
 hl.bind("SUPER + SHIFT + code:41", hl.dsp.window.float({ action = "toggle" })) -- F
--- hl.bind("SUPER + code:28",      hl.dsp.group.toggle())                      -- T
 hl.bind("SUPER + code:24",         hl.dsp.window.close())                      -- Q
 hl.bind("SUPER + SHIFT + code:24", hl.dsp.exec_cmd("systemctl suspend"))       -- Q
 hl.bind("SUPER + SHIFT + code:33", hl.dsp.window.pin())                        -- P
@@ -193,6 +194,7 @@ hl.config({
     input = {
         -- XKB handles Super+I and Caps Lock without a config reload.
         kb_file = os.getenv("HOME") .. "/.config/hypr/layouts.xkb",
+        follow_mouse = 0,
         repeat_rate = 70,
         repeat_delay = 290,
     },

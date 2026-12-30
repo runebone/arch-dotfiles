@@ -1,17 +1,19 @@
 configuration {
   modi: "drun,run,window,ssh";
-  show-icons: true;
+  show-icons: false;
   icon-theme: "Papirus";
-  font: "Mononoki Nerd Font 12";
+  font: "Adwaita Sans 12";
   terminal: "alacritty";
   drun-display-format: "{name}";
-  display-drun: " Applications:";
-  display-run: " Run:";
-  display-ssh: " SSH:";
-  display-window: " Window:";
+  display-drun: "Apps";
+  display-run: "Run";
+  display-ssh: "SSH";
+  display-window: "Windows";
   location: 0;
   sidebar-mode: false;
   disable-history: false;
   matching: "fuzzy";
   case-sensitive: false;
 }
+
+@theme "colors.rasi"
