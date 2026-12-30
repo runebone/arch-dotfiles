@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -eo pipefail
+if [[ $# == 0 ]]; then
+    project=$(
+        {
+            echo .dotfiles
+            for root in Work Code Personal; do
+                [[ -d "$HOME/$root" ]] || continue
+                for dir in "$HOME/$root"/*; do
+                    [[ -d $dir && ${dir##*/} != __pycache__ ]] || continue
+                    if [[ -d $dir/.bare ]]; then
+                        for tree in "$dir"/*; do
+                            [[ -e $tree/.git ]] && echo "${tree#"$HOME/"}"
+                        done
+                    else
+                        echo "${dir#"$HOME/"}"
+                    fi
+                done
+            done
+        } | sort | rofi -dmenu -i -no-custom -p Projects
+    ) || exit 0
+    [[ -n $project ]] || exit 0
+    exec alacritty -e "$0" "$HOME/$project"
+fi
+
+cd -- "$1"
+name=${PWD##*/}
+if [[ -d ../.bare ]]; then
+    repo=${PWD%/*}
+    name="${repo##*/}-$name"
+fi
+name=${name//[.:]/_}
+if tmux has-session -t "=$name" 2>/dev/null &&
+    [[ $(tmux display-message -p -t "=$name:" '#{session_path}') != "$PWD" ]]; then
+    name="$name-$(printf %s "$PWD" | cksum | cut -d' ' -f1)"
+fi
+if ! tmux has-session -t "=$name" 2>/dev/null; then
+    tmux new-session -ds "$name" -c "$PWD" -n editor nvim
+    tmux new-window -d -t "=$name:" -c "$PWD" -n shell
+fi
+exec tmux attach-session -t "=$name"

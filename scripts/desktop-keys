@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+import json
+import subprocess
+
+keys = {9: "Esc", 20: "-", 21: "=", 23: "Tab", 34: "[", 35: "]", 36: "Enter", 49: "`",
+        65: "Space", 73: "F7", 74: "F8", 107: "Print", 111: "↑", 116: "↓",
+        121: "Mute", 122: "Vol−", 123: "Vol+", 156: "Mic", 232: "Brightness−", 233: "Brightness+"}
+for start, row in [(10, "1234567890"), (24, "QWERTYUIOP"), (38, "ASDFGHJKL"), (52, "ZXCVBNM"), (61, "/")]:
+    keys.update(enumerate(row, start))
+
+bindings = json.loads(subprocess.check_output(["hyprctl", "-j", "binds"]))
+rows = []
+for bind in bindings:
+    mods = [name for mask, name in [(64, "Super"), (4, "Ctrl"), (8, "Alt"), (1, "Shift")]
+            if bind["modmask"] & mask]
+    code = bind["keycode"]
+    key = keys.get(code, bind["key"] or f"code:{code}")
+    shortcut = "+".join(mods + [key])
+    description = bind["description"] or bind["dispatcher"]
+    rows.append(f"{shortcut:<22} {description}")
+subprocess.run(["rofi", "-dmenu", "-i", "-no-custom", "-p", "Клавиши",
+                "-theme-str", 'window {width: 760px;} listview {lines: 13;} element-text {font: "monospace 11";}'],
+               input="\n".join(sorted(rows)), text=True, stdout=subprocess.DEVNULL)

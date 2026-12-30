@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -eu
+state="${XDG_RUNTIME_DIR:?}/focus-$HYPRLAND_INSTANCE_SIGNATURE"
+exec 9>"$state.lock"
+flock -n 9 || exit 0
+if [[ -f $state ]]; then
+    read -r address mode < "$state"
+    if [[ $mode == 0 || $mode == 1 ]]; then
+        if hyprctl -j clients | jq -e --arg id "$address" 'any(.[]; .address==$id and .fullscreen==2)' >/dev/null; then
+            hyprctl dispatch "hl.dsp.window.fullscreen({window='address:$address',action='unset'})"
+            if [[ $mode == 1 ]]; then
+                hyprctl dispatch "hl.dsp.window.fullscreen({window='address:$address',mode='maximized',action='set'})"
+            fi
+        fi
+    fi
+    makoctl mode -r desktop-focus
+    rm -f -- "$state"
+else
+    read -r address mode < <(hyprctl -j activewindow | jq -r 'select(.address) | "\(.address) \(.fullscreen)"') || exit 0
+    # Fullscreen covers the bottom-layer Waybar without changing its visibility toggle.
+    printf '%s %s\n' "$address" "$mode" > "$state"
+    makoctl mode -a desktop-focus
+    if [[ $mode == 0 || $mode == 1 ]]; then
+        hyprctl dispatch "hl.dsp.window.fullscreen({window='address:$address',action='set'})"
+    fi
+fi

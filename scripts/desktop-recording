@@ -1,0 +1,15 @@
+#!/bin/sh
+if [ -f "$XDG_RUNTIME_DIR/desktop-gif.active" ]; then
+    printf '● GIF  '
+fi
+if pidof obs >/dev/null; then
+    status=$(timeout 1 obs-cmd recording status 2>/dev/null) || exit 0
+    if printf '%s' "$status" | grep -qi 'Active: true'; then
+        if printf '%s' "$status" | grep -qi 'Paused: true'; then
+            printf 'Ⅱ OBS'
+        else
+            printf '● OBS'
+        fi
+    fi
+fi
+printf '\n'

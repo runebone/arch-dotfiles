@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Small Rofi menus for Hyprland."""
+import concurrent.futures
+import json
+import os
+from pathlib import Path
+import re
+import subprocess as sp
+import sys
+import tempfile
+
+
+def output(*args):
+    return sp.check_output(args, text=True).strip()
+
+
+def choose(prompt, rows, preview=False):
+    if not rows:
+        sp.run(["notify-send", prompt, "Список пуст"])
+        sys.exit()
+    args = ["rofi", "-dmenu", "-i", "-no-custom", "-format", "i", "-p", prompt]
+    if preview:
+        args += ["-show-icons", "-theme-str", """
+            window {width: 80%;}
+            listview {columns: 3; lines: 2; fixed-columns: true; layout: vertical;}
+            element {orientation: vertical; spacing: 6px;}
+            element-icon {size: 18em; horizontal-align: 0.5;}
+            element-text {horizontal-align: 0.5;}
+        """]
+    result = sp.run(args, input="\n".join(rows), text=True, stdout=sp.PIPE)
+    if result.returncode or not result.stdout.strip():
+        sys.exit()
+    return int(result.stdout)
+
+
+def overview():
+    windows = sorted((w for w in json.loads(output("hyprctl", "-j", "clients"))
+                      if w["mapped"] and w["workspace"]["id"] > 0),
+                     key=lambda w: (w["workspace"]["id"], w["focusHistoryID"]))
+    with tempfile.TemporaryDirectory(dir=os.environ["XDG_RUNTIME_DIR"]) as directory:
+        def thumbnail(win):
+            path = Path(directory) / (win["stableId"] + ".png")
+            row = f'{win["workspace"]["name"]}   {win["class"]}   {win["title"]}'
+            row = " ".join(row.split())
+            try:
+                sp.run(["grim", "-s", "0.24", "-T", win["stableId"], path], check=True, timeout=2)
+                return row + "\0icon\x1f" + str(path)
+            except (sp.CalledProcessError, sp.TimeoutExpired):
+                return row
+        with concurrent.futures.ThreadPoolExecutor(4) as pool:
+            rows = list(pool.map(thumbnail, windows))
+        selected = windows[choose("Окна", rows, True)]
+    sp.run(["hyprctl", "dispatch", f'hl.dsp.focus({{window="address:{selected["address"]}"}})'], check=True)
+
+
+def calculator():
+    prompt = "Вычислить"
+    while True:
+        result = sp.run(["rofi", "-dmenu", "-p", prompt], input="", text=True, stdout=sp.PIPE)
+        expr = result.stdout.strip()
+        if result.returncode or not expr:
+            return
+        if re.fullmatch(r"[0-9.()+*/% ^-]{1,160}", expr):
+            try:
+                value = sp.run(["bc", "-l"], text=True, input=expr+"\n", timeout=1,
+                               capture_output=True, env=dict(os.environ, BC_LINE_LENGTH="0"))
+                if not value.stderr and value.stdout.strip():
+                    number = value.stdout.strip()
+                    if "." in number:
+                        number = number.rstrip("0").rstrip(".")
+                    choose("Скопировать", [number])
+                    sp.run(["wl-copy"], input=number, text=True, check=True)
+                    return
+            except sp.TimeoutExpired:
+                pass
+        prompt = "Ошибка · повторить"
+
+
+def bluetooth():
+    devices = output("bluetoothctl", "devices", "Paired").splitlines()
+    connected = output("bluetoothctl", "devices", "Connected").splitlines()
+    pairs = [line.split(" ", 2)[1:] for line in devices if line.startswith("Device ")]
+    rows = [("Отключить" if line in connected else "Подключить") + "   " + line.split(" ", 2)[2]
+            for line in devices if line.startswith("Device ")]
+    powered = "Powered: yes" in output("bluetoothctl", "show")
+    index = choose("Bluetooth", rows + ["Выключить Bluetooth" if powered else "Включить Bluetooth"])
+    if index == len(rows):
+        sp.run(["bluetoothctl", "power", "off" if powered else "on"], check=True)
+        return
+    if not powered:
+        sp.run(["bluetoothctl", "power", "on"], check=True)
+    action = "disconnect" if devices[index] in connected else "connect"
+    sp.run(["bluetoothctl", "--timeout", "15", action, pairs[index][0]], check=True)
+
+
+def sound():
+    sinks = json.loads(output("pactl", "-f", "json", "list", "sinks"))
+    active = output("pactl", "get-default-sink")
+    index = choose("Звук", [("●  " if s["name"] == active else "    ") + s["description"] for s in sinks])
+    sp.run(["pactl", "set-default-sink", sinks[index]["name"]], check=True)
+
+
+def history():
+    items = json.loads(output("makoctl", "history", "-j"))
+    rows = ["  ·  ".join(" ".join((item.get(key) or "").split())
+                         for key in ["app_name", "summary", "body"]) for item in items]
+    item = items[choose("Уведомления", rows)]
+    sp.run(["notify-send", "-e", "--", item["summary"], item.get("body") or ""], check=True)
+
+
+def power():
+    actions = {"Заблокировать": ["hyprlock", "--grace", "0"], "Сон": ["systemctl", "suspend"],
+               "Выйти": ["hyprctl", "dispatch", "hl.dsp.exit()"],
+               "Перезагрузить": ["systemctl", "reboot"], "Выключить": ["systemctl", "poweroff"]}
+    label = list(actions)[choose("Питание", list(actions))]
+    if label == "Заблокировать" or choose(label + "?", ["Отмена", "Да"]) == 1:
+        sp.run(actions[label], check=True)
+
+
+def displays():
+    options = ["mirror", "extend", "external"]
+    mode = options[choose("HDMI", ["Зеркало", "Расширить вправо", "Только внешний"])]
+    path = Path(os.environ["XDG_RUNTIME_DIR"]) / "hypr-display"
+    path.write_text(mode)
+    sp.run(["hyprctl", "reload"], check=True)
+
+
+try:
+    dict(overview=overview, calc=calculator, bluetooth=bluetooth, audio=sound,
+         history=history, power=power, displays=displays)[sys.argv[1]]()
+except sp.CalledProcessError as error:
+    sp.run(["notify-send", "Не удалось выполнить команду", error.cmd[0]])

@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -eo pipefail
+area=$(slurp) || exit 0
+args=(-l eng)
+if [[ -f ~/.local/share/tessdata/rus.traineddata ]]; then
+    args=(--tessdata-dir "$HOME/.local/share/tessdata" -l rus+eng)
+elif [[ -f /usr/share/tessdata/rus.traineddata ]]; then
+    args=(-l rus+eng)
+fi
+if ! text=$(grim -g "$area" - | magick png:- -resize 200% -colorspace Gray png:- |
+    tesseract stdin stdout "${args[@]}" --psm 6); then
+    notify-send -u critical OCR 'Ошибка распознавания'
+    exit 1
+fi
+if [[ $text =~ [^[:space:]] ]]; then
+    printf '%s' "$text" | wl-copy
+    notify-send -t 1400 OCR 'Текст скопирован'
+else
+    notify-send -t 1400 OCR 'Текст не найден'
+fi

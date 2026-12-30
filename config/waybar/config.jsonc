@@ -5,6 +5,7 @@
     "modules-right": [
         "group/monitor",
         "tray",
+        "custom/recording",
         "privacy",
         "idle_inhibitor",
         "custom/keylogger",
@@ -56,6 +57,12 @@
         "format": "SSD {percentage_used}%",
         "states": {"critical": 90},
         "tooltip-format": "{free} free on {path}"
+    },
+    "custom/recording": {
+        "exec": "$HOME/.dotfiles/scripts/desktop-recording",
+        "interval": 2,
+        "hide-empty-text": true,
+        "tooltip": false
     },
     "privacy": {
         "icon-size": 15,

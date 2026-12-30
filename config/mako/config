@@ -33,3 +33,6 @@ text-alignment=center
 text-color=#fce8c3
 progress-color=over #baa67f40
 history=0
+
+[mode=desktop-focus]
+invisible=1

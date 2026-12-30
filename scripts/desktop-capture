@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -eo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+dir="$HOME/Pictures/Screenshots"
+mkdir -p "$dir"
+file="$dir/pic-$1-$(date +%y%m%d-%H%M%S)"
+case "$1" in
+    window)
+        id=$(hyprctl -j activewindow | jq -er .stableId) || exit 0
+        grim -T "$id" "$file.png"
+        wl-copy --type image/png < "$file.png" ;;
+    edit)
+        area=$(slurp) || exit 0
+        grim -g "$area" - | satty -f - -o "$file.png" --early-exit copy save ;;
+    gif)
+        state="${XDG_RUNTIME_DIR:?}/desktop-gif"
+        exec 9>"$state.lock"
+        if ! flock -n 9; then
+            touch "$state.stop"
+            exit 0
+        fi
+        area=$(slurp) || exit 0
+        tmp=$(mktemp -d "$XDG_RUNTIME_DIR/gif.XXXXXXXX")
+        trap 'rm -f "$state.active" "$state.stop" "$tmp/video.mkv"; rmdir "$tmp"' EXIT
+        touch "$state.active"
+        wf-recorder -g "$area" -r 12 -c libx264 -f "$tmp/video.mkv" 9>&- &
+        recorder=$!
+        until [[ -e "$state.stop" ]] || ! kill -0 "$recorder" 2>/dev/null; do sleep .2; done
+        kill -INT "$recorder" 2>/dev/null || true
+        wait "$recorder" || { notify-send GIF 'Ошибка записи'; exit 1; }
+        rm -f "$state.active"
+        ffmpeg -loglevel error -i "$tmp/video.mkv" -filter_complex \
+            "fps=12,scale='min(960,iw)':-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1" "$file.gif"
+        notify-send GIF "$file.gif" ;;
+esac

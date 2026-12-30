@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Session-local keyboard layouts, power notifications and device preferences."""
+import json
+import os
+from pathlib import Path
+import select
+import socket
+import subprocess as sp
+import time
+
+
+def read(*cmd):
+    return sp.check_output(cmd, text=True, timeout=3)
+
+
+def run(*cmd):
+    sp.run(cmd, stdout=sp.DEVNULL, timeout=4, check=True)
+
+
+def temperature(hour):
+    fraction = min(1, max(0, hour - 21, 8 - hour))
+    return round(6500 - 2000 * fraction)
+
+
+def battery_level(charge, status):
+    if status != "Discharging":
+        return 0
+    return 10 if charge <= 10 else 20 if charge <= 20 else 0
+
+
+def main():
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"]) / "hypr" / os.environ["HYPRLAND_INSTANCE_SIGNATURE"]
+    battery = Path("/sys/class/power_supply/BAT0")
+    previous_level = 0
+    sony = None
+    kelvin = None
+    layouts = {}
+    active = json.loads(read("hyprctl", "-j", "activewindow")).get("address", "")[2:]
+    keyboards = json.loads(read("hyprctl", "-j", "devices"))["keyboards"]
+    current = next((k["active_layout_index"] for k in keyboards if k["main"]), 0)
+    check_devices = check_sun = 0
+    events = socket.socket(socket.AF_UNIX)
+    events.connect(str(runtime / ".socket2.sock"))
+    pending = b""
+    while True:
+        now = time.monotonic()
+        try:
+            if now >= check_devices:
+                check_devices = now + 15
+                if battery.exists():
+                    charge = int((battery / "capacity").read_text())
+                    level = battery_level(charge, (battery / "status").read_text().strip())
+                    if level and level != previous_level:
+                        run("notify-send", "-u", "critical" if level == 10 else "normal",
+                            "Батарея", f"Осталось {charge}%")
+                    previous_level = level
+                sinks = json.loads(read("pactl", "-f", "json", "list", "sinks"))
+                new = next((s["name"] for s in sinks if "WH-1000XM6" in s["description"]), None)
+                if new and new != sony:
+                    run("pactl", "set-default-sink", new)
+                sony = new
+            if now >= check_sun:
+                check_sun = now + 60
+                clock = time.localtime()
+                target = temperature(clock.tm_hour + clock.tm_min / 60)
+                if target != kelvin and (runtime / ".hyprsunset.sock").exists():
+                    run("hyprctl", "hyprsunset", "identity" if target == 6500 else f"temperature {target}")
+                    kelvin = target
+            if not select.select([events], [], [], max(0, min(check_devices, check_sun) - time.monotonic()))[0]:
+                continue
+            data = events.recv(65536)
+            if not data:
+                return
+            pending += data
+            lines = pending.split(b"\n")
+            pending = lines.pop()
+            for line in lines:
+                event, _, value = line.decode(errors="replace").partition(">>")
+                if event == "activelayout":
+                    device, _, layout = value.partition(",")
+                    if layout == "Russian":
+                        current = current | 1
+                    elif layout == "English (US)":
+                        current = 0
+                    elif layout == "English (RPD)":
+                        current = 2
+                elif event == "closewindow":
+                    layouts.pop(value, None)
+                elif event == "activewindowv2" and value and value != active:
+                    if active:
+                        layouts[active] = current
+                    active = value
+                    if active not in layouts:
+                        win = json.loads(read("hyprctl", "-j", "activewindow"))
+                        if win.get("class") in ("Alacritty", "scratch-terminal", "daily-note"):
+                            layouts[active] = current & 2
+                    target = layouts.get(active, current)
+                    if target != current:
+                        run("hyprctl", "switchxkblayout", "all", str(target))
+                        current = target
+                elif event in ("monitoradded", "monitorremoved") and value == "HDMI-A-1":
+                    run("hyprctl", "reload")
+        except (OSError, ValueError, sp.SubprocessError) as error:
+            print(error, flush=True)
+
+
+if __name__ == "__main__":
+    main()
