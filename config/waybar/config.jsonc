@@ -3,10 +3,13 @@
     "modules-left": ["hyprland/workspaces"],
     "modules-center": ["clock"],
     "modules-right": [
+        "group/monitor",
         "tray",
+        "privacy",
         "idle_inhibitor",
         "custom/keylogger",
         "custom/language",
+        "bluetooth",
         "pulseaudio",
         "network",
         "power-profiles-daemon",
@@ -16,6 +19,60 @@
         "format": "{:%H:%M}",
         "format-alt": "{:%Y-%m-%d}",
         "tooltip-format": "<big>{:%Y %B}</big>\n<tt><small>{calendar}</small></tt>"
+    },
+    "group/monitor": {
+        "orientation": "inherit",
+        "drawer": {
+            "transition-duration": 150,
+            "transition-left-to-right": false,
+            "always-visible-class": "critical"
+        },
+        "modules": ["custom/monitor", "cpu", "memory", "temperature", "disk"]
+    },
+    "custom/monitor": {
+        "format": "",
+        "tooltip": false,
+        "on-click": "alacritty -e htop"
+    },
+    "cpu": {
+        "interval": 3,
+        "format": "CPU {usage}%"
+    },
+    "memory": {
+        "interval": 5,
+        "format": "RAM {percentage}%",
+        "states": {"critical": 85}
+    },
+    "temperature": {
+        "hwmon-name": "k10temp",
+        "input-filename": "temp1_input",
+        "interval": 5,
+        "critical-threshold": 85,
+        "format": "{temperatureC}°C"
+    },
+    "disk": {
+        "paths": ["/"],
+        "interval": 30,
+        "format": "SSD {percentage_used}%",
+        "states": {"critical": 90},
+        "tooltip-format": "{free} free on {path}"
+    },
+    "privacy": {
+        "icon-size": 15,
+        "icon-spacing": 8,
+        "modules": [
+            {"type": "screenshare", "icon-name": "screen-shared-symbolic"},
+            {"type": "audio-in", "icon-name": "microphone-sensitivity-high-symbolic"}
+        ]
+    },
+    "bluetooth": {
+        "format": "",
+        "format-connected": "",
+        "format-connected-battery": "  {device_battery_percentage}%",
+        "format-device-preference": ["WH-1000XM6"],
+        "tooltip-format-connected": "{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias}",
+        "tooltip-format-enumerate-connected-battery": "{device_alias}  {device_battery_percentage}%"
     },
     "tray": {
         "icon-size": 14,
@@ -42,12 +99,10 @@
         "restart-interval": 2
     },
     "pulseaudio": {
-        "format": "{icon}  {volume}%  {format_source}",
-        "format-bluetooth": "  {volume}%  {format_source}",
-        "format-bluetooth-muted": "    {format_source}",
-        "format-muted": "    {format_source}",
-        "format-source": "",
-        "format-source-muted": "",
+        "format": "{icon}  {volume}%",
+        "format-bluetooth": "  {volume}%",
+        "format-muted": "  ",
+        "format-bluetooth-muted": "  ",
         "format-icons": {
             "headphone": "",
             "headset": "",

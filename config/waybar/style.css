@@ -58,6 +58,7 @@ window#waybar {
     margin-right: 6px;
 }
 
+#custom-monitor,
 #idle_inhibitor,
 #custom-keylogger,
 #power-profiles-daemon {
@@ -76,6 +77,10 @@ window#waybar {
     color: @accent;
 }
 
+#privacy-item,
+#memory.critical,
+#temperature.critical,
+#disk.critical,
 #workspaces button.urgent,
 #custom-keylogger.active,
 #network.disconnected,
